@@ -7,21 +7,21 @@
     <title>Учёт платежей</title>
     <link rel="manifest" href="manifest.json">
     <link rel="apple-touch-icon" href="icon-192x192.png">
-    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
     <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
 
         :root {
             --primary: #6366f1;
             --primary-dark: #4f46e5;
             --success: #22c55e;
+            --success-light: #dcfce7;
             --danger: #ef4444;
+            --danger-light: #fee2e2;
             --warning: #f59e0b;
-            --bg: #f8fafc;
+            --warning-light: #fef3c7;
+            --info: #3b82f6;
+            --info-light: #dbeafe;
+            --bg: #f1f5f9;
             --card: #ffffff;
             --text: #1e293b;
             --text-secondary: #64748b;
@@ -32,8 +32,8 @@
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
             background: var(--bg);
             color: var(--text);
-            line-height: 1.6;
-            padding-bottom: 80px;
+            line-height: 1.5;
+            padding-bottom: 100px;
         }
 
         .header {
@@ -41,793 +41,896 @@
             color: white;
             padding: 24px 16px;
             text-align: center;
+            position: sticky;
+            top: 0;
+            z-index: 10;
             box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1);
         }
+        .header h1 { font-size: 1.4rem; font-weight: 700; }
+        .header p { opacity: 0.85; font-size: 0.85rem; margin-top: 2px; }
 
-        .header h1 {
-            font-size: 1.5rem;
-            font-weight: 700;
-        }
-
-        .header p {
-            opacity: 0.9;
-            font-size: 0.9rem;
-            margin-top: 4px;
-        }
-
-        .container {
-            max-width: 800px;
-            margin: 0 auto;
-            padding: 16px;
-        }
+        .container { max-width: 600px; margin: 0 auto; padding: 16px; }
 
         .stats-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-            gap: 12px;
-            margin-bottom: 20px;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            margin-bottom: 16px;
         }
-
         .stat-card {
             background: var(--card);
-            border-radius: 12px;
-            padding: 16px;
+            border-radius: 14px;
+            padding: 14px 8px;
             text-align: center;
-            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            box-shadow: 0 1px 3px rgba(0,0,0,0.06);
             border: 1px solid var(--border);
         }
-
-        .stat-value {
-            font-size: 1.5rem;
-            font-weight: 700;
-            color: var(--primary);
-        }
-
-        .stat-label {
-            font-size: 0.75rem;
-            color: var(--text-secondary);
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-        }
+        .stat-value { font-size: 1.15rem; font-weight: 700; }
+        .stat-value.planned { color: var(--primary); }
+        .stat-value.paid { color: var(--success); }
+        .stat-value.pending { color: var(--danger); }
+        .stat-label { font-size: 0.68rem; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.4px; margin-top: 2px; }
 
         .card {
             background: var(--card);
             border-radius: 16px;
-            padding: 20px;
-            margin-bottom: 16px;
-            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            padding: 18px;
+            margin-bottom: 14px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.06);
             border: 1px solid var(--border);
         }
-
         .card-title {
-            font-size: 1.1rem;
+            font-size: 1rem;
             font-weight: 600;
-            margin-bottom: 16px;
+            margin-bottom: 14px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--text-secondary);
+        }
+
+        .payment-item {
+            background: var(--card);
+            border-radius: 16px;
+            padding: 16px;
+            margin-bottom: 12px;
+            border: 1px solid var(--border);
+            box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+            transition: transform 0.15s, box-shadow 0.15s;
+        }
+        .payment-item:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+        }
+
+        .payment-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 10px;
+        }
+        .payment-name {
+            font-weight: 700;
+            font-size: 1.05rem;
             display: flex;
             align-items: center;
             gap: 8px;
         }
-
-        .form-group {
-            margin-bottom: 16px;
+        .payment-badge {
+            padding: 3px 10px;
+            border-radius: 20px;
+            font-size: 0.7rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
+            white-space: nowrap;
         }
+        .badge-paid { background: var(--success-light); color: #166534; }
+        .badge-partial { background: var(--info-light); color: #1e40af; }
+        .badge-pending { background: var(--warning-light); color: #92400e; }
+        .badge-overdue { background: var(--danger-light); color: #991b1b; }
 
-        .form-group label {
-            display: block;
-            font-size: 0.875rem;
-            font-weight: 500;
-            margin-bottom: 6px;
-            color: var(--text-secondary);
+        .payment-info {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px 16px;
+            font-size: 0.82rem;
+            margin-bottom: 10px;
         }
+        .info-row {
+            display: flex;
+            flex-direction: column;
+        }
+        .info-label { color: var(--text-secondary); font-size: 0.72rem; }
+        .info-value { font-weight: 600; }
 
-        .form-group input, .form-group select {
+        .progress-section {
+            margin-bottom: 10px;
+        }
+        .progress-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.78rem;
+            margin-bottom: 5px;
+        }
+        .progress-bar-bg {
             width: 100%;
-            padding: 12px;
-            border: 2px solid var(--border);
-            border-radius: 10px;
-            font-size: 1rem;
-            transition: border-color 0.2s;
-            font-family: inherit;
+            height: 8px;
+            background: var(--border);
+            border-radius: 4px;
+            overflow: hidden;
         }
-
-        .form-group input:focus, .form-group select:focus {
-            outline: none;
-            border-color: var(--primary);
+        .progress-bar-fill {
+            height: 100%;
+            border-radius: 4px;
+            transition: width 0.4s ease;
+            position: relative;
         }
+        .progress-bar-fill.paid { background: linear-gradient(90deg, var(--success), #4ade80); }
+        .progress-bar-fill.partial { background: linear-gradient(90deg, var(--info), #60a5fa); }
+        .progress-bar-fill.pending { background: linear-gradient(90deg, var(--warning), #fbbf24); }
+        .progress-bar-fill.overdue { background: linear-gradient(90deg, var(--danger), #f87171); }
 
+        .payment-actions {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
         .btn {
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            gap: 8px;
-            padding: 12px 24px;
+            gap: 5px;
+            padding: 8px 14px;
             border: none;
             border-radius: 10px;
-            font-size: 1rem;
+            font-size: 0.82rem;
             font-weight: 600;
             cursor: pointer;
-            transition: all 0.2s;
+            transition: all 0.15s;
+        }
+        .btn:active { transform: scale(0.97); }
+        .btn-pay { background: var(--success); color: white; }
+        .btn-pay:hover { background: #16a34a; }
+        .btn-partial { background: var(--info); color: white; }
+        .btn-partial:hover { background: #2563eb; }
+        .btn-delete { background: var(--danger-light); color: var(--danger); }
+        .btn-delete:hover { background: var(--danger); color: white; }
+        .btn-edit { background: #f3f4f6; color: var(--text-secondary); }
+        .btn-edit:hover { background: #e5e7eb; }
+
+        .form-group { margin-bottom: 14px; }
+        .form-group label {
+            display: block;
+            font-size: 0.8rem;
+            font-weight: 600;
+            margin-bottom: 5px;
+            color: var(--text-secondary);
+        }
+        .form-group input, .form-group select {
             width: 100%;
+            padding: 11px 13px;
+            border: 2px solid var(--border);
+            border-radius: 12px;
+            font-size: 0.95rem;
+            transition: border-color 0.2s;
+            font-family: inherit;
+        }
+        .form-group input:focus, .form-group select:focus {
+            outline: none;
+            border-color: var(--primary);
+        }
+        .checkbox-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 8px 0;
+        }
+        .checkbox-row input[type="checkbox"] {
+            width: 22px;
+            height: 22px;
+            accent-color: var(--primary);
+            cursor: pointer;
+        }
+        .checkbox-row label {
+            font-size: 0.9rem;
+            font-weight: 500;
+            cursor: pointer;
+            margin: 0;
         }
 
         .btn-primary {
             background: var(--primary);
             color: white;
-        }
-
-        .btn-primary:hover {
-            background: var(--primary-dark);
-            transform: translateY(-1px);
-        }
-
-        .btn-success {
-            background: var(--success);
-            color: white;
-        }
-
-        .btn-danger {
-            background: var(--danger);
-            color: white;
-        }
-
-        .btn-sm {
-            padding: 8px 16px;
-            font-size: 0.875rem;
-            width: auto;
-        }
-
-        .payment-item {
-            background: var(--bg);
+            width: 100%;
+            padding: 13px;
+            font-size: 1rem;
             border-radius: 12px;
-            padding: 16px;
-            margin-bottom: 12px;
-            border: 1px solid var(--border);
-            transition: all 0.2s;
         }
+        .btn-primary:hover { background: var(--primary-dark); }
 
-        .payment-item:hover {
-            box-shadow: 0 4px 12px rgba(0,0,0,0.05);
-        }
-
-        .payment-header {
+        .fab {
+            position: fixed;
+            bottom: 24px;
+            right: 24px;
+            width: 58px;
+            height: 58px;
+            border-radius: 50%;
+            background: var(--primary);
+            color: white;
+            border: none;
+            font-size: 1.6rem;
+            cursor: pointer;
+            box-shadow: 0 4px 16px rgba(99, 102, 241, 0.4);
             display: flex;
-            justify-content: space-between;
             align-items: center;
-            margin-bottom: 12px;
+            justify-content: center;
+            transition: transform 0.2s;
+            z-index: 50;
         }
-
-        .payment-name {
-            font-weight: 600;
-            font-size: 1.05rem;
-        }
-
-        .payment-status {
-            padding: 4px 12px;
-            border-radius: 20px;
-            font-size: 0.75rem;
-            font-weight: 600;
-            text-transform: uppercase;
-        }
-
-        .status-paid {
-            background: #dcfce7;
-            color: #166534;
-        }
-
-        .status-pending {
-            background: #fef3c7;
-            color: #92400e;
-        }
-
-        .status-overdue {
-            background: #fee2e2;
-            color: #991b1b;
-        }
-
-        .payment-details {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 8px;
-            font-size: 0.875rem;
-        }
-
-        .detail-item {
-            display: flex;
-            flex-direction: column;
-        }
-
-        .detail-label {
-            color: var(--text-secondary);
-            font-size: 0.75rem;
-        }
-
-        .detail-value {
-            font-weight: 600;
-        }
-
-        .payment-actions {
-            display: flex;
-            gap: 8px;
-            margin-top: 12px;
-        }
-
-        .chart-container {
-            position: relative;
-            height: 300px;
-            margin-top: 16px;
-        }
-
-        .empty-state {
-            text-align: center;
-            padding: 40px 20px;
-            color: var(--text-secondary);
-        }
-
-        .empty-state svg {
-            width: 64px;
-            height: 64px;
-            margin-bottom: 16px;
-            opacity: 0.5;
-        }
+        .fab:hover { transform: scale(1.08); }
 
         .modal-overlay {
             display: none;
             position: fixed;
-            top: 0;
-            left: 0;
-            right: 0;
-            bottom: 0;
-            background: rgba(0,0,0,0.5);
-            z-index: 1000;
-            align-items: center;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.45);
+            z-index: 100;
+            align-items: flex-end;
             justify-content: center;
-            padding: 16px;
+            backdrop-filter: blur(4px);
         }
-
-        .modal-overlay.active {
-            display: flex;
-        }
-
+        .modal-overlay.active { display: flex; }
         .modal {
             background: var(--card);
-            border-radius: 20px;
-            padding: 24px;
+            border-radius: 24px 24px 0 0;
+            padding: 24px 20px 32px;
             width: 100%;
-            max-width: 400px;
-            max-height: 90vh;
+            max-width: 500px;
+            max-height: 85vh;
             overflow-y: auto;
+            animation: slideUp 0.25s ease;
         }
-
+        @keyframes slideUp {
+            from { transform: translateY(100%); }
+            to { transform: translateY(0); }
+        }
         .modal-header {
             display: flex;
             justify-content: space-between;
             align-items: center;
             margin-bottom: 20px;
         }
-
-        .modal-title {
-            font-size: 1.25rem;
-            font-weight: 700;
-        }
-
+        .modal-title { font-size: 1.2rem; font-weight: 700; }
         .close-btn {
-            background: none;
+            background: var(--bg);
             border: none;
-            font-size: 1.5rem;
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            font-size: 1.3rem;
             cursor: pointer;
             color: var(--text-secondary);
-        }
-
-        .fab {
-            position: fixed;
-            bottom: 24px;
-            right: 24px;
-            width: 56px;
-            height: 56px;
-            border-radius: 50%;
-            background: var(--primary);
-            color: white;
-            border: none;
-            font-size: 1.5rem;
-            cursor: pointer;
-            box-shadow: 0 4px 12px rgba(99, 102, 241, 0.4);
             display: flex;
             align-items: center;
             justify-content: center;
-            transition: transform 0.2s;
+        }
+        .close-btn:hover { background: var(--border); }
+
+        .empty-state {
+            text-align: center;
+            padding: 48px 20px;
+            color: var(--text-secondary);
+        }
+        .empty-state .emoji { font-size: 3rem; margin-bottom: 12px; }
+        .empty-state p { font-size: 0.9rem; }
+
+        .filter-tabs {
+            display: flex;
+            gap: 6px;
+            margin-bottom: 14px;
+            overflow-x: auto;
+            padding-bottom: 4px;
+        }
+        .filter-tab {
+            padding: 7px 14px;
+            border-radius: 20px;
+            border: 1px solid var(--border);
+            background: var(--card);
+            font-size: 0.8rem;
+            font-weight: 600;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: all 0.15s;
+            color: var(--text-secondary);
+        }
+        .filter-tab.active {
+            background: var(--primary);
+            color: white;
+            border-color: var(--primary);
         }
 
-        .fab:hover {
-            transform: scale(1.1);
+        .month-divider {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin: 18px 0 12px;
+            color: var(--text-secondary);
+            font-size: 0.8rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
         }
-
-        .progress-bar {
-            width: 100%;
-            height: 6px;
+        .month-divider::before, .month-divider::after {
+            content: '';
+            flex: 1;
+            height: 1px;
             background: var(--border);
-            border-radius: 3px;
-            margin-top: 8px;
-            overflow: hidden;
         }
 
-        .progress-fill {
-            height: 100%;
-            background: var(--success);
-            border-radius: 3px;
-            transition: width 0.3s;
+        .history-list {
+            max-height: 200px;
+            overflow-y: auto;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 8px;
+            margin-top: 8px;
         }
+        .history-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 6px 8px;
+            font-size: 0.8rem;
+            border-bottom: 1px solid var(--border);
+        }
+        .history-item:last-child { border-bottom: none; }
 
         @media (max-width: 480px) {
-            .payment-details {
-                grid-template-columns: 1fr;
-            }
-
-            .stats-grid {
-                grid-template-columns: repeat(2, 1fr);
-            }
+            .stats-grid { grid-template-columns: repeat(3, 1fr); }
+            .payment-info { grid-template-columns: 1fr; }
         }
     </style>
 </head>
 <body>
     <div class="header">
         <h1>💰 Учёт платежей</h1>
-        <p>Контроль ежемесячных расходов</p>
+        <p>Планируйте и контролируйте расходы</p>
     </div>
 
     <div class="container">
         <!-- Статистика -->
         <div class="stats-grid">
             <div class="stat-card">
-                <div class="stat-value" id="totalPlanned">0 ₽</div>
-                <div class="stat-label">План</div>
+                <div class="stat-value planned" id="statPlanned">0 ₽</div>
+                <div class="stat-label">К оплате</div>
             </div>
             <div class="stat-card">
-                <div class="stat-value" id="totalPaid">0 ₽</div>
+                <div class="stat-value paid" id="statPaid">0 ₽</div>
                 <div class="stat-label">Оплачено</div>
             </div>
             <div class="stat-card">
-                <div class="stat-value" id="totalPending">0 ₽</div>
+                <div class="stat-value pending" id="statPending">0 ₽</div>
                 <div class="stat-label">Осталось</div>
-            </div>
-            <div class="stat-card">
-                <div class="stat-value" id="paidPercent">0%</div>
-                <div class="stat-label">Выполнено</div>
             </div>
         </div>
 
-        <!-- График -->
-        <div class="card">
-            <div class="card-title">
-                📊 График платежей
-            </div>
-            <div class="chart-container">
-                <canvas id="paymentChart"></canvas>
-            </div>
+        <!-- Фильтры -->
+        <div class="filter-tabs">
+            <button class="filter-tab active" onclick="setFilter('all')">Все</button>
+            <button class="filter-tab" onclick="setFilter('pending')">Ожидают</button>
+            <button class="filter-tab" onclick="setFilter('partial')">Частично</button>
+            <button class="filter-tab" onclick="setFilter('paid')">Оплачены</button>
+            <button class="filter-tab" onclick="setFilter('overdue')">Просрочены</button>
         </div>
 
         <!-- Список платежей -->
-        <div class="card">
-            <div class="card-title">
-                📋 Платежи
-            </div>
-            <div id="paymentsList">
-                <div class="empty-state">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
-                        <line x1="16" y1="2" x2="16" y2="6"></line>
-                        <line x1="8" y1="2" x2="8" y2="6"></line>
-                        <line x1="3" y1="10" x2="21" y2="10"></line>
-                    </svg>
-                    <p>Нет платежей. Добавьте первый!</p>
-                </div>
+        <div id="paymentsList">
+            <div class="empty-state">
+                <div class="emoji">📋</div>
+                <p>Пока нет платежей. Добавьте первый!</p>
             </div>
         </div>
     </div>
 
-    <!-- FAB -->
-    <button class="fab" onclick="openModal()">+</button>
+    <button class="fab" onclick="openAddModal()">+</button>
 
-    <!-- Модальное окно добавления -->
+    <!-- Модалка добавления -->
     <div class="modal-overlay" id="addModal">
         <div class="modal">
             <div class="modal-header">
                 <div class="modal-title">Новый платёж</div>
-                <button class="close-btn" onclick="closeModal()">&times;</button>
+                <button class="close-btn" onclick="closeAddModal()">×</button>
             </div>
-            <form id="paymentForm" onsubmit="addPayment(event)">
+            <form id="addForm" onsubmit="addPayment(event)">
                 <div class="form-group">
                     <label>Название</label>
-                    <input type="text" id="paymentName" placeholder="Например: Аренда" required>
+                    <input type="text" id="addName" placeholder="Например: Аренда квартиры" required>
                 </div>
                 <div class="form-group">
                     <label>Сумма (₽)</label>
-                    <input type="number" id="paymentAmount" placeholder="10000" required min="1">
+                    <input type="number" id="addAmount" placeholder="25000" required min="1">
                 </div>
                 <div class="form-group">
                     <label>Плановая дата</label>
-                    <input type="date" id="paymentDate" required>
+                    <input type="date" id="addDate" required>
                 </div>
                 <div class="form-group">
                     <label>Категория</label>
-                    <select id="paymentCategory">
+                    <select id="addCategory">
                         <option value="housing">🏠 Жильё</option>
                         <option value="utilities">💡 Коммуналка</option>
                         <option value="internet">🌐 Интернет</option>
                         <option value="phone">📱 Телефон</option>
                         <option value="subscription">🎬 Подписки</option>
                         <option value="credit">💳 Кредит</option>
+                        <option value="insurance">🛡 Страховка</option>
                         <option value="other">📦 Другое</option>
                     </select>
+                </div>
+                <div class="checkbox-row">
+                    <input type="checkbox" id="addRecurring" checked>
+                    <label for="addRecurring">Ежемесячный платёж</label>
                 </div>
                 <button type="submit" class="btn btn-primary">Добавить платёж</button>
             </form>
         </div>
     </div>
 
-    <!-- Модальное окно оплаты -->
+    <!-- Модалка оплаты -->
     <div class="modal-overlay" id="payModal">
         <div class="modal">
             <div class="modal-header">
-                <div class="modal-title">Отметить оплату</div>
-                <button class="close-btn" onclick="closePayModal()">&times;</button>
+                <div class="modal-title" id="payModalTitle">Оплатить</div>
+                <button class="close-btn" onclick="closePayModal()">×</button>
             </div>
-            <form id="payForm" onsubmit="markPaid(event)">
+            <form id="payForm" onsubmit="submitPayment(event)">
                 <input type="hidden" id="payId">
+                <input type="hidden" id="payType" value="full">
                 <div class="form-group">
-                    <label>Фактическая сумма (₽)</label>
+                    <label>Сумма оплаты (₽)</label>
                     <input type="number" id="payAmount" required min="1">
                 </div>
                 <div class="form-group">
                     <label>Дата оплаты</label>
                     <input type="date" id="payDate" required>
                 </div>
-                <button type="submit" class="btn btn-success">✓ Оплачено</button>
+                <button type="submit" class="btn btn-primary" id="paySubmitBtn">Подтвердить оплату</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Модалка редактирования -->
+    <div class="modal-overlay" id="editModal">
+        <div class="modal">
+            <div class="modal-header">
+                <div class="modal-title">Редактировать</div>
+                <button class="close-btn" onclick="closeEditModal()">×</button>
+            </div>
+            <form id="editForm" onsubmit="saveEdit(event)">
+                <input type="hidden" id="editId">
+                <div class="form-group">
+                    <label>Название</label>
+                    <input type="text" id="editName" required>
+                </div>
+                <div class="form-group">
+                    <label>Сумма (₽)</label>
+                    <input type="number" id="editAmount" required min="1">
+                </div>
+                <div class="form-group">
+                    <label>Плановая дата</label>
+                    <input type="date" id="editDate" required>
+                </div>
+                <div class="form-group">
+                    <label>Категория</label>
+                    <select id="editCategory">
+                        <option value="housing">🏠 Жильё</option>
+                        <option value="utilities">💡 Коммуналка</option>
+                        <option value="internet">🌐 Интернет</option>
+                        <option value="phone">📱 Телефон</option>
+                        <option value="subscription">🎬 Подписки</option>
+                        <option value="credit">💳 Кредит</option>
+                        <option value="insurance">🛡 Страховка</option>
+                        <option value="other">📦 Другое</option>
+                    </select>
+                </div>
+                <div class="checkbox-row">
+                    <input type="checkbox" id="editRecurring">
+                    <label for="editRecurring">Ежемесячный платёж</label>
+                </div>
+                <button type="submit" class="btn btn-primary">Сохранить изменения</button>
             </form>
         </div>
     </div>
 
     <script>
-        // Инициализация
-        let payments = JSON.parse(localStorage.getItem('payments')) || [];
-        let chart = null;
+        // ===================== DATA =====================
+        let payments = JSON.parse(localStorage.getItem('payments_v2')) || [];
+        let currentFilter = 'all';
 
-        // Установка сегодняшней даты по умолчанию
-        document.getElementById('paymentDate').valueAsDate = new Date();
+        const categoryIcons = {
+            housing: '🏠', utilities: '💡', internet: '🌐', phone: '📱',
+            subscription: '🎬', credit: '💳', insurance: '🛡', other: '📦'
+        };
+        const categoryNames = {
+            housing: 'Жильё', utilities: 'Коммуналка', internet: 'Интернет', phone: 'Телефон',
+            subscription: 'Подписки', credit: 'Кредит', insurance: 'Страховка', other: 'Другое'
+        };
+
+        // ===================== INIT =====================
+        document.getElementById('addDate').valueAsDate = new Date();
         document.getElementById('payDate').valueAsDate = new Date();
 
-        // Регистрация Service Worker
         if ('serviceWorker' in navigator) {
-            navigator.serviceWorker.register('sw.js')
-                .then(reg => console.log('SW registered'))
-                .catch(err => console.log('SW error:', err));
+            navigator.serviceWorker.register('sw.js').catch(() => {});
         }
 
-        function openModal() {
-            document.getElementById('addModal').classList.add('active');
+        // ===================== HELPERS =====================
+        function save() {
+            localStorage.setItem('payments_v2', JSON.stringify(payments));
         }
 
-        function closeModal() {
-            document.getElementById('addModal').classList.remove('active');
-            document.getElementById('paymentForm').reset();
-            document.getElementById('paymentDate').valueAsDate = new Date();
+        function formatMoney(n) {
+            return new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'RUB', maximumFractionDigits: 0 }).format(n);
         }
 
-        function openPayModal(id) {
-            const payment = payments.find(p => p.id === id);
-            if (!payment) return;
-
-            document.getElementById('payId').value = id;
-            document.getElementById('payAmount').value = payment.amount;
-            document.getElementById('payDate').valueAsDate = new Date();
-            document.getElementById('payModal').classList.add('active');
+        function formatDate(d) {
+            if (!d) return '—';
+            return new Date(d).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' });
         }
 
-        function closePayModal() {
-            document.getElementById('payModal').classList.remove('active');
+        function getMonthYear(d) {
+            return new Date(d).toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' });
         }
 
-        function addPayment(e) {
-            e.preventDefault();
+        function addMonths(dateStr, months) {
+            const d = new Date(dateStr);
+            d.setMonth(d.getMonth() + months);
+            return d.toISOString().split('T')[0];
+        }
 
-            const payment = {
-                id: Date.now(),
-                name: document.getElementById('paymentName').value,
-                amount: parseFloat(document.getElementById('paymentAmount').value),
-                plannedDate: document.getElementById('paymentDate').value,
-                category: document.getElementById('paymentCategory').value,
-                paid: false,
-                paidAmount: 0,
-                paidDate: null,
-                createdAt: new Date().toISOString()
+        function getTodayStr() {
+            return new Date().toISOString().split('T')[0];
+        }
+
+        function isOverdue(plannedDate) {
+            return new Date(plannedDate) < new Date(getTodayStr());
+        }
+
+        function getPaymentStatus(p) {
+            const totalPaid = p.paidAmount || 0;
+            if (totalPaid >= p.amount) return 'paid';
+            if (totalPaid > 0) return 'partial';
+            if (isOverdue(p.plannedDate)) return 'overdue';
+            return 'pending';
+        }
+
+        function getStatusBadge(status) {
+            const map = {
+                paid: { cls: 'badge-paid', text: 'Оплачено' },
+                partial: { cls: 'badge-partial', text: 'Частично' },
+                pending: { cls: 'badge-pending', text: 'Ожидает' },
+                overdue: { cls: 'badge-overdue', text: 'Просрочено' }
             };
-
-            payments.push(payment);
-            savePayments();
-            render();
-            closeModal();
+            const s = map[status];
+            return `<span class="payment-badge ${s.cls}">${s.text}</span>`;
         }
 
-        function markPaid(e) {
-            e.preventDefault();
-
-            const id = parseInt(document.getElementById('payId').value);
-            const payment = payments.find(p => p.id === id);
-
-            if (payment) {
-                payment.paid = true;
-                payment.paidAmount = parseFloat(document.getElementById('payAmount').value);
-                payment.paidDate = document.getElementById('payDate').value;
-                savePayments();
-                render();
-            }
-
-            closePayModal();
+        function getProgressPercent(p) {
+            return Math.min(100, Math.round(((p.paidAmount || 0) / p.amount) * 100));
         }
 
-        function deletePayment(id) {
-            if (confirm('Удалить этот платёж?')) {
-                payments = payments.filter(p => p.id !== id);
-                savePayments();
-                render();
-            }
+        function getDaysInfo(plannedDate) {
+            const today = new Date(getTodayStr());
+            const planned = new Date(plannedDate);
+            const diff = Math.ceil((planned - today) / (1000 * 60 * 60 * 24));
+            if (diff < 0) return { text: `Просрочено ${Math.abs(diff)} дн.`, color: 'var(--danger)' };
+            if (diff === 0) return { text: 'Сегодня!', color: 'var(--success)' };
+            if (diff === 1) return { text: 'Завтра', color: 'var(--warning)' };
+            return { text: `Через ${diff} дн.`, color: 'var(--text-secondary)' };
         }
 
-        function savePayments() {
-            localStorage.setItem('payments', JSON.stringify(payments));
-        }
-
-        function getStatus(payment) {
-            if (payment.paid) return 'paid';
-            const today = new Date();
-            today.setHours(0,0,0,0);
-            const planned = new Date(payment.plannedDate);
-            planned.setHours(0,0,0,0);
-            return planned < today ? 'overdue' : 'pending';
-        }
-
-        function getStatusText(status) {
-            const texts = {
-                paid: 'Оплачено',
-                pending: 'Ожидает',
-                overdue: 'Просрочено'
-            };
-            return texts[status];
-        }
-
-        function formatDate(dateStr) {
-            if (!dateStr) return '-';
-            const date = new Date(dateStr);
-            return date.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', year: 'numeric' });
-        }
-
-        function formatMoney(amount) {
-            return new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'RUB', maximumFractionDigits: 0 }).format(amount);
-        }
-
+        // ===================== RENDER =====================
         function render() {
             renderStats();
             renderList();
-            renderChart();
         }
 
         function renderStats() {
-            const totalPlanned = payments.reduce((sum, p) => sum + p.amount, 0);
-            const totalPaid = payments.reduce((sum, p) => sum + (p.paid ? p.paidAmount : 0), 0);
-            const totalPending = totalPlanned - totalPaid;
-            const percent = totalPlanned > 0 ? Math.round((totalPaid / totalPlanned) * 100) : 0;
-
-            document.getElementById('totalPlanned').textContent = formatMoney(totalPlanned);
-            document.getElementById('totalPaid').textContent = formatMoney(totalPaid);
-            document.getElementById('totalPending').textContent = formatMoney(totalPending);
-            document.getElementById('paidPercent').textContent = percent + '%';
+            const planned = payments.reduce((s, p) => s + p.amount, 0);
+            const paid = payments.reduce((s, p) => s + (p.paidAmount || 0), 0);
+            const pending = planned - paid;
+            document.getElementById('statPlanned').textContent = formatMoney(planned);
+            document.getElementById('statPaid').textContent = formatMoney(paid);
+            document.getElementById('statPending').textContent = formatMoney(pending);
         }
 
         function renderList() {
             const container = document.getElementById('paymentsList');
-
             if (payments.length === 0) {
                 container.innerHTML = `
                     <div class="empty-state">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                            <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
-                            <line x1="16" y1="2" x2="16" y2="6"></line>
-                            <line x1="8" y1="2" x2="8" y2="6"></line>
-                            <line x1="3" y1="10" x2="21" y2="10"></line>
-                        </svg>
-                        <p>Нет платежей. Добавьте первый!</p>
-                    </div>
-                `;
+                        <div class="emoji">📋</div>
+                        <p>Пока нет платежей. Добавьте первый!</p>
+                    </div>`;
                 return;
             }
 
-            // Сортируем: сначала просроченные, потом ожидающие, потом оплаченные
-            const sorted = [...payments].sort((a, b) => {
-                const statusA = getStatus(a);
-                const statusB = getStatus(b);
-                const order = { overdue: 0, pending: 1, paid: 2 };
-                if (order[statusA] !== order[statusB]) return order[statusA] - order[statusB];
+            // Фильтрация
+            let filtered = payments;
+            if (currentFilter !== 'all') {
+                filtered = payments.filter(p => getPaymentStatus(p) === currentFilter);
+            }
+
+            if (filtered.length === 0) {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <div class="emoji">🔍</div>
+                        <p>Нет платежей в этой категории</p>
+                    </div>`;
+                return;
+            }
+
+            // Сортировка: просроченные → частично → ожидают → оплачены
+            const statusOrder = { overdue: 0, partial: 1, pending: 2, paid: 3 };
+            filtered.sort((a, b) => {
+                const sa = getPaymentStatus(a);
+                const sb = getPaymentStatus(b);
+                if (statusOrder[sa] !== statusOrder[sb]) return statusOrder[sa] - statusOrder[sb];
                 return new Date(a.plannedDate) - new Date(b.plannedDate);
             });
 
-            container.innerHTML = sorted.map(payment => {
-                const status = getStatus(payment);
-                const categoryIcons = {
-                    housing: '🏠',
-                    utilities: '💡',
-                    internet: '🌐',
-                    phone: '📱',
-                    subscription: '🎬',
-                    credit: '💳',
-                    other: '📦'
-                };
+            // Группировка по месяцам
+            let html = '';
+            let currentMonth = '';
 
-                return `
-                    <div class="payment-item">
-                        <div class="payment-header">
-                            <div class="payment-name">${categoryIcons[payment.category] || '📦'} ${payment.name}</div>
-                            <span class="payment-status status-${status}">${getStatusText(status)}</span>
-                        </div>
-                        <div class="payment-details">
-                            <div class="detail-item">
-                                <span class="detail-label">Плановая сумма</span>
-                                <span class="detail-value">${formatMoney(payment.amount)}</span>
+            filtered.forEach(p => {
+                const month = getMonthYear(p.plannedDate);
+                if (month !== currentMonth) {
+                    currentMonth = month;
+                    html += `<div class="month-divider">${month}</div>`;
+                }
+                html += renderPaymentCard(p);
+            });
+
+            container.innerHTML = html;
+        }
+
+        function renderPaymentCard(p) {
+            const status = getPaymentStatus(p);
+            const percent = getProgressPercent(p);
+            const remaining = p.amount - (p.paidAmount || 0);
+            const days = getDaysInfo(p.plannedDate);
+            const isRecurring = p.recurring ? ' 🔄' : '';
+
+            let progressColor = 'pending';
+            if (status === 'paid') progressColor = 'paid';
+            else if (status === 'partial') progressColor = 'partial';
+            else if (status === 'overdue') progressColor = 'overdue';
+
+            // История платежей
+            let historyHtml = '';
+            if (p.payments && p.payments.length > 0) {
+                historyHtml = `
+                    <div class="history-list">
+                        ${p.payments.map(pm => `
+                            <div class="history-item">
+                                <span>${formatDate(pm.date)}</span>
+                                <span style="font-weight:600">${formatMoney(pm.amount)}</span>
                             </div>
-                            <div class="detail-item">
-                                <span class="detail-label">Плановая дата</span>
-                                <span class="detail-value">${formatDate(payment.plannedDate)}</span>
-                            </div>
-                            ${payment.paid ? `
-                                <div class="detail-item">
-                                    <span class="detail-label">Оплачено</span>
-                                    <span class="detail-value" style="color: var(--success)">${formatMoney(payment.paidAmount)}</span>
-                                </div>
-                                <div class="detail-item">
-                                    <span class="detail-label">Дата оплаты</span>
-                                    <span class="detail-value">${formatDate(payment.paidDate)}</span>
-                                </div>
-                            ` : `
-                                <div class="detail-item">
-                                    <span class="detail-label">Осталось</span>
-                                    <span class="detail-value" style="color: var(--danger)">${formatMoney(payment.amount)}</span>
-                                </div>
-                                <div class="detail-item">
-                                    <span class="detail-label">Дней до платежа</span>
-                                    <span class="detail-value">${getDaysLeft(payment.plannedDate)}</span>
-                                </div>
-                            `}
-                        </div>
-                        <div class="payment-actions">
-                            ${!payment.paid ? `
-                                <button class="btn btn-success btn-sm" onclick="openPayModal(${payment.id})">✓ Оплатить</button>
-                            ` : ''}
-                            <button class="btn btn-danger btn-sm" onclick="deletePayment(${payment.id})">🗑 Удалить</button>
-                        </div>
+                        `).join('')}
                     </div>
                 `;
-            }).join('');
-        }
-
-        function getDaysLeft(dateStr) {
-            const today = new Date();
-            today.setHours(0,0,0,0);
-            const planned = new Date(dateStr);
-            planned.setHours(0,0,0,0);
-            const diff = Math.ceil((planned - today) / (1000 * 60 * 60 * 24));
-
-            if (diff < 0) return `Просрочено на ${Math.abs(diff)} дн.`;
-            if (diff === 0) return 'Сегодня!';
-            if (diff === 1) return 'Завтра';
-            return `${diff} дн.`;
-        }
-
-        function renderChart() {
-            const ctx = document.getElementById('paymentChart').getContext('2d');
-
-            // Группируем по месяцам
-            const monthlyData = {};
-            const today = new Date();
-
-            // Создаём 6 месяцев
-            for (let i = 5; i >= 0; i--) {
-                const d = new Date(today.getFullYear(), today.getMonth() - i, 1);
-                const key = d.toLocaleDateString('ru-RU', { month: 'short', year: 'numeric' });
-                monthlyData[key] = { planned: 0, paid: 0 };
             }
 
-            payments.forEach(p => {
-                const date = new Date(p.plannedDate);
-                const key = date.toLocaleDateString('ru-RU', { month: 'short', year: 'numeric' });
-
-                if (monthlyData[key]) {
-                    monthlyData[key].planned += p.amount;
-                    if (p.paid) {
-                        monthlyData[key].paid += p.paidAmount;
-                    }
+            const actions = [];
+            if (status !== 'paid') {
+                actions.push(`<button class="btn btn-pay btn-sm" onclick="openPayModal(${p.id}, 'full')">✓ Оплатить</button>`);
+                if (remaining > 0) {
+                    actions.push(`<button class="btn btn-partial btn-sm" onclick="openPayModal(${p.id}, 'partial')">➕ Частично</button>`);
                 }
-            });
-
-            const labels = Object.keys(monthlyData);
-            const plannedData = labels.map(k => monthlyData[k].planned);
-            const paidData = labels.map(k => monthlyData[k].paid);
-
-            if (chart) {
-                chart.destroy();
             }
+            actions.push(`<button class="btn btn-edit btn-sm" onclick="openEditModal(${p.id})">✎</button>`);
+            actions.push(`<button class="btn btn-delete btn-sm" onclick="deletePayment(${p.id})">🗑</button>`);
 
-            chart = new Chart(ctx, {
-                type: 'bar',
-                data: {
-                    labels: labels,
-                    datasets: [
-                        {
-                            label: 'План',
-                            data: plannedData,
-                            backgroundColor: 'rgba(99, 102, 241, 0.7)',
-                            borderColor: 'rgba(99, 102, 241, 1)',
-                            borderWidth: 1,
-                            borderRadius: 6
-                        },
-                        {
-                            label: 'Факт',
-                            data: paidData,
-                            backgroundColor: 'rgba(34, 197, 94, 0.7)',
-                            borderColor: 'rgba(34, 197, 94, 1)',
-                            borderWidth: 1,
-                            borderRadius: 6
-                        }
-                    ]
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    plugins: {
-                        legend: {
-                            position: 'top',
-                            labels: {
-                                usePointStyle: true,
-                                padding: 20
-                            }
-                        },
-                        tooltip: {
-                            callbacks: {
-                                label: function(context) {
-                                    return context.dataset.label + ': ' + formatMoney(context.raw);
-                                }
-                            }
-                        }
-                    },
-                    scales: {
-                        y: {
-                            beginAtZero: true,
-                            ticks: {
-                                callback: function(value) {
-                                    if (value >= 1000) {
-                                        return (value / 1000).toFixed(0) + 'k ₽';
-                                    }
-                                    return value + ' ₽';
-                                }
-                            }
-                        },
-                        x: {
-                            grid: {
-                                display: false
-                            }
-                        }
-                    }
-                }
-            });
+            return `
+                <div class="payment-item">
+                    <div class="payment-top">
+                        <div class="payment-name">${categoryIcons[p.category] || '📦'} ${p.name}${isRecurring}</div>
+                        ${getStatusBadge(status)}
+                    </div>
+                    <div class="payment-info">
+                        <div class="info-row">
+                            <span class="info-label">Плановая сумма</span>
+                            <span class="info-value">${formatMoney(p.amount)}</span>
+                        </div>
+                        <div class="info-row">
+                            <span class="info-label">Плановая дата</span>
+                            <span class="info-value">${formatDate(p.plannedDate)}</span>
+                        </div>
+                        <div class="info-row">
+                            <span class="info-label">Оплачено</span>
+                            <span class="info-value" style="color:var(--success)">${formatMoney(p.paidAmount || 0)}</span>
+                        </div>
+                        <div class="info-row">
+                            <span class="info-label">Осталось</span>
+                            <span class="info-value" style="color:${remaining > 0 ? 'var(--danger)' : 'var(--success)'}">${formatMoney(remaining)}</span>
+                        </div>
+                        <div class="info-row">
+                            <span class="info-label">Категория</span>
+                            <span class="info-value">${categoryNames[p.category] || 'Другое'}</span>
+                        </div>
+                        <div class="info-row">
+                            <span class="info-label">До платежа</span>
+                            <span class="info-value" style="color:${days.color}">${days.text}</span>
+                        </div>
+                    </div>
+                    <div class="progress-section">
+                        <div class="progress-header">
+                            <span>Прогресс оплаты</span>
+                            <span style="font-weight:700">${percent}%</span>
+                        </div>
+                        <div class="progress-bar-bg">
+                            <div class="progress-bar-fill ${progressColor}" style="width:${percent}%"></div>
+                        </div>
+                    </div>
+                    ${historyHtml}
+                    <div class="payment-actions">
+                        ${actions.join('')}
+                    </div>
+                </div>
+            `;
         }
 
-        // Закрытие модалок по клику вне
+        // ===================== FILTER =====================
+        function setFilter(filter) {
+            currentFilter = filter;
+            document.querySelectorAll('.filter-tab').forEach(btn => btn.classList.remove('active'));
+            event.target.classList.add('active');
+            renderList();
+        }
+
+        // ===================== ADD =====================
+        function openAddModal() {
+            document.getElementById('addModal').classList.add('active');
+        }
+        function closeAddModal() {
+            document.getElementById('addModal').classList.remove('active');
+            document.getElementById('addForm').reset();
+            document.getElementById('addDate').valueAsDate = new Date();
+            document.getElementById('addRecurring').checked = true;
+        }
+
+        function addPayment(e) {
+            e.preventDefault();
+            const payment = {
+                id: Date.now(),
+                name: document.getElementById('addName').value.trim(),
+                amount: parseFloat(document.getElementById('addAmount').value),
+                plannedDate: document.getElementById('addDate').value,
+                category: document.getElementById('addCategory').value,
+                recurring: document.getElementById('addRecurring').checked,
+                paidAmount: 0,
+                payments: [],
+                createdAt: new Date().toISOString()
+            };
+            payments.push(payment);
+            save();
+            render();
+            closeAddModal();
+        }
+
+        // ===================== PAY =====================
+        function openPayModal(id, type) {
+            const p = payments.find(x => x.id === id);
+            if (!p) return;
+
+            const remaining = p.amount - (p.paidAmount || 0);
+            document.getElementById('payId').value = id;
+            document.getElementById('payType').value = type;
+            document.getElementById('payAmount').value = type === 'full' ? remaining : '';
+            document.getElementById('payAmount').max = remaining;
+            document.getElementById('payDate').valueAsDate = new Date();
+            document.getElementById('payModalTitle').textContent = type === 'full' ? 'Оплатить полностью' : 'Частичная оплата';
+            document.getElementById('paySubmitBtn').textContent = type === 'full' ? '✓ Подтвердить оплату' : '➕ Добавить оплату';
+            document.getElementById('payModal').classList.add('active');
+        }
+        function closePayModal() {
+            document.getElementById('payModal').classList.remove('active');
+        }
+
+        function submitPayment(e) {
+            e.preventDefault();
+            const id = parseInt(document.getElementById('payId').value);
+            const amount = parseFloat(document.getElementById('payAmount').value);
+            const date = document.getElementById('payDate').value;
+            const p = payments.find(x => x.id === id);
+            if (!p) return;
+
+            const remainingBefore = p.amount - (p.paidAmount || 0);
+            if (amount > remainingBefore) {
+                alert('Сумма оплаты превышает остаток!');
+                return;
+            }
+
+            // Добавляем запись об оплате
+            if (!p.payments) p.payments = [];
+            p.payments.push({ amount, date, timestamp: new Date().toISOString() });
+            p.paidAmount = (p.paidAmount || 0) + amount;
+
+            // Если ежемесячный и оплачен полностью — создаём на следующий месяц
+            const isFullyPaid = p.paidAmount >= p.amount;
+            if (isFullyPaid && p.recurring) {
+                const nextDate = addMonths(p.plannedDate, 1);
+                const newPayment = {
+                    id: Date.now() + Math.random(),
+                    name: p.name,
+                    amount: p.amount,
+                    plannedDate: nextDate,
+                    category: p.category,
+                    recurring: true,
+                    paidAmount: 0,
+                    payments: [],
+                    createdAt: new Date().toISOString(),
+                    parentId: p.id
+                };
+                payments.push(newPayment);
+            }
+
+            save();
+            render();
+            closePayModal();
+        }
+
+        // ===================== EDIT =====================
+        function openEditModal(id) {
+            const p = payments.find(x => x.id === id);
+            if (!p) return;
+            document.getElementById('editId').value = id;
+            document.getElementById('editName').value = p.name;
+            document.getElementById('editAmount').value = p.amount;
+            document.getElementById('editDate').value = p.plannedDate;
+            document.getElementById('editCategory').value = p.category;
+            document.getElementById('editRecurring').checked = p.recurring;
+            document.getElementById('editModal').classList.add('active');
+        }
+        function closeEditModal() {
+            document.getElementById('editModal').classList.remove('active');
+        }
+
+        function saveEdit(e) {
+            e.preventDefault();
+            const id = parseInt(document.getElementById('editId').value);
+            const p = payments.find(x => x.id === id);
+            if (!p) return;
+
+            p.name = document.getElementById('editName').value.trim();
+            p.amount = parseFloat(document.getElementById('editAmount').value);
+            p.plannedDate = document.getElementById('editDate').value;
+            p.category = document.getElementById('editCategory').value;
+            p.recurring = document.getElementById('editRecurring').checked;
+
+            save();
+            render();
+            closeEditModal();
+        }
+
+        // ===================== DELETE =====================
+        function deletePayment(id) {
+            if (!confirm('Удалить этот платёж?')) return;
+            payments = payments.filter(p => p.id !== id);
+            save();
+            render();
+        }
+
+        // ===================== MODAL CLOSE =====================
         document.querySelectorAll('.modal-overlay').forEach(overlay => {
             overlay.addEventListener('click', (e) => {
-                if (e.target === overlay) {
-                    overlay.classList.remove('active');
-                }
+                if (e.target === overlay) overlay.classList.remove('active');
             });
         });
 
-        // Первоначальный рендер
+        // ===================== INIT RENDER =====================
         render();
     </script>
 </body>
